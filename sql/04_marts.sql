@@ -136,6 +136,7 @@ WITH turned AS (
     GROUP BY m.match_id
     -- only matches where every goal is known, with its minute
     HAVING COUNT(*) = m.home_goals_ft + m.away_goals_ft AND COUNT(*) = COUNT(g.minute)
+       AND MAX(g.score_home_after) = m.home_goals_ft AND MAX(g.score_away_after) = m.away_goals_ft
     ORDER BY goals_behind DESC, m.kickoff_utc DESC
     LIMIT 15
 )
