@@ -101,10 +101,12 @@ ORDER BY ABS(m.home_goals_ht - m.away_goals_ht) DESC, m.kickoff_utc DESC;
 
 -- Q6. Biggest comebacks: at least two goals behind and still won
 -- Uses the running score in fact_goal, so matches without goal rows cannot appear.
+-- The goal list must end with the real final score, some lists were typed in the wrong way round.
 WITH worst_moment AS (
     SELECT match_id,
            MAX(score_away_after - score_home_after) AS home_deficit,
-           MAX(score_home_after - score_away_after) AS away_deficit
+           MAX(score_home_after - score_away_after) AS away_deficit,
+           MAX(score_home_after) AS last_home, MAX(score_away_after) AS last_away
     FROM fact_goal
     GROUP BY match_id
 )
@@ -117,8 +119,9 @@ FROM fact_match m
 JOIN worst_moment w USING (match_id)
 JOIN dim_team h ON h.team_id = m.home_team_id
 JOIN dim_team a ON a.team_id = m.away_team_id
-WHERE (m.home_goals_ft > m.away_goals_ft AND w.home_deficit >= 2)
-   OR (m.home_goals_ft < m.away_goals_ft AND w.away_deficit >= 2)
+WHERE w.last_home = m.home_goals_ft AND w.last_away = m.away_goals_ft
+  AND ((m.home_goals_ft > m.away_goals_ft AND w.home_deficit >= 2)
+    OR (m.home_goals_ft < m.away_goals_ft AND w.away_deficit >= 2))
 ORDER BY goals_behind DESC, m.kickoff_utc DESC;
 
 -- Q7. Late drama: goals after minute 85 that changed the result
@@ -161,12 +164,12 @@ WHERE place <= 10
 ORDER BY league_shortcut, season_start_year DESC, place;
 
 -- Q9a. Average attendance per stadium
--- Only matches with spectators, at least 10 of them.
-SELECT v.stadium, v.city, COUNT(*) AS matches, ROUND(AVG(m.attendance)) AS avg_attendance, MAX(m.attendance) AS highest
+-- Only matches with spectators, at least 10 of them. "Signal-Iduna-Park" and "Signal Iduna Park" are one stadium.
+SELECT MAX(v.stadium) AS stadium, v.city, COUNT(*) AS matches, ROUND(AVG(m.attendance)) AS avg_attendance, MAX(m.attendance) AS highest
 FROM fact_match m
 JOIN dim_venue v USING (venue_id)
 WHERE m.attendance > 0
-GROUP BY v.stadium, v.city
+GROUP BY REPLACE(v.stadium, '-', ' '), v.city
 HAVING COUNT(*) >= 10
 ORDER BY avg_attendance DESC;
 
