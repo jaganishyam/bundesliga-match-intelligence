@@ -53,7 +53,8 @@ def _home_sentence(df):
             change = empty["home_win_pct"] - fans["home_win_pct"]
             chance = 1.96 * sqrt(sum(r["home_win_pct"] * (100 - r["home_win_pct"]) / r["matches"] for r in (fans, empty)))
             word = "fell" if change < 0 else "rose"
-            verdict = "more than chance alone explains" if abs(change) > chance else "small enough to be chance"
+            verdict = ("small enough to be chance" if abs(change) <= chance else
+                       "only just more than chance explains" if abs(change) < 1.25 * chance else "more than chance alone explains")
             lines.append(f"In the {LEAGUE_NAMES[league]} the home win rate {word} from {fans['home_win_pct']} % with fans to "
                          f"{empty['home_win_pct']} % without ({change:+.1f} points, {verdict}).")
     return " ".join(lines)
@@ -237,7 +238,9 @@ The full plans are in [explain_analyze.md](explain_analyze.md).
 
 ## Problems on the way
 
-- **Result types.** `matchResults` is a list with halftime and final score. The order is not guaranteed, so the parser goes by `resultTypeID` (2 = final, 1 = halftime).
+- **Result types.** `matchResults` is a list with halftime and final score. The order is not guaranteed, so the parser goes by `resultTypeID` (2 = final, 1 = halftime). In the 2. Bundesliga 2010/11 every id is 0, so 306 matches had no score at first. For those the parser reads the name ("Endergebnis").
+- **Clubs with two ids.** Hoffenheim, Aue and Würzburg have a second team id in some seasons. The Elo rating started again at 1500 and unbeaten runs were cut in two. `config/team_aliases.csv` maps them back to one club.
+- **Impossible values.** One match in Köln had 450,000 spectators, a zero too many. Some goal lists were typed in for the wrong team, which looked like a big comeback. Such rows are removed or left out, and logged.
 - **Time zones.** The kickoff comes in UTC, but `lastUpdateDateTime` is German local time without saying so.
 - **Player names.** The same scorer appears as "Julian Brandt" and "J. Brandt" within one season. Grouping by first letter and surname fixes the scorer lists.
 - **Empty columns.** If nobody entered attendance, the staging column arrives as text and the upsert fails. The helper now casts to the target type.
