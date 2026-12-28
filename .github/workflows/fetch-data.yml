@@ -1,0 +1,47 @@
+# Downloads all seasons from OpenLigaDB, runs the pipeline and commits the results.
+# Start it by hand: Actions > Fetch data > Run workflow
+name: Fetch data
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: analyst
+          POSTGRES_PASSWORD: change_me
+          POSTGRES_DB: capstone
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U analyst -d capstone" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg2://analyst:change_me@localhost:5432/capstone
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python -m src.pipeline --mode full
+      - name: Keep the raw files for 30 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: raw-openligadb
+          path: data/raw/*.json
+          retention-days: 30
+      - name: Commit the new data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/bundesliga.db docs/report.md docs/explain_analyze.md README.md
+          git diff --cached --quiet || git commit -m "Load data from OpenLigaDB"
+          git push
