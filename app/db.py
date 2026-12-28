@@ -26,9 +26,21 @@ def _database_url():
         return None
 
 
-@st.cache_resource
+def _version():
+    """Changes when the snapshot file is replaced, so the app drops its old connection and results."""
+    if not SNAPSHOT.exists():
+        return None
+    info = SNAPSHOT.stat()
+    return info.st_mtime_ns, info.st_size
+
+
 def get_source():
     """(engine, name of the source)."""
+    return _connect(_version())
+
+
+@st.cache_resource(max_entries=1)
+def _connect(version):
     url = _database_url()
     if url:
         try:
@@ -44,9 +56,13 @@ def get_source():
     return None, None
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
 def query(sql, **params):
     """Run a query and return a DataFrame. Same SQL for PostgreSQL and the snapshot."""
+    return _query(_version(), sql, params)
+
+
+@st.cache_data(ttl=3600, max_entries=500, show_spinner=False)
+def _query(version, sql, params):
     engine, _ = get_source()
     with engine.connect() as conn:
         df = pd.read_sql(text(sql), conn, params=params)
@@ -56,12 +72,10 @@ def query(sql, **params):
     return df
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
 def params():
     return query("SELECT param_name, param_value FROM model_param").set_index("param_name")["param_value"].to_dict()
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
 def answer(number):
     """(title, note, sql, result) of one query from 03_analysis_queries.sql."""
     row = query("SELECT * FROM analysis_result WHERE query_no = :no", no=number).iloc[0]
