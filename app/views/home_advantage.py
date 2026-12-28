@@ -25,7 +25,9 @@ if "Closed doors" in by_crowd.index:
     c1.metric("Home wins with fans", f"{100 * share(fans):.1f} %", help=f"{int(fans['matches']):,} matches")
     c2.metric("Home wins behind closed doors", f"{100 * share(empty):.1f} %", f"{change:+.1f} points", delta_color="off", help=f"{int(empty['matches']):,} matches")
     c3.metric("Range of pure chance", f"± {chance:.1f} points", help="95 % range for a difference between two groups of this size")
-    if abs(change) > chance:
+    if chance < abs(change) < 1.25 * chance:
+        st.markdown(f"The difference of {abs(change):.1f} points is **only just bigger than chance explains**. It is a hint that fans matter, not a proof.")
+    elif abs(change) > chance:
         st.markdown(f"The difference of {abs(change):.1f} points is **bigger than chance alone explains**.")
     else:
         st.markdown(f"The difference of {abs(change):.1f} points is **within the range of pure chance**. This data does not prove that the missing fans changed home wins in this league.")
