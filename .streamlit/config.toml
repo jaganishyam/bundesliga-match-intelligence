@@ -1,0 +1,18 @@
+[theme]
+base = "dark"
+primaryColor = "#FFD23F"
+backgroundColor = "#0D1B2E"
+secondaryBackgroundColor = "#13233A"
+textColor = "#F3F6F2"
+linkColor = "#7DB4F5"
+borderColor = "#2A3F5A"
+baseRadius = "4px"
+font = "Barlow:https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap"
+headingFont = "Barlow Condensed:https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap"
+
+[theme.sidebar]
+backgroundColor = "#091524"
+secondaryBackgroundColor = "#13233A"
+
+[browser]
+gatherUsageStats = false
