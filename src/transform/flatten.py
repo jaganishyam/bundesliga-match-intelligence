@@ -3,6 +3,8 @@
 What I learned from looking at the raw matches first:
 - matchResults is a list. resultTypeID 2 is the final score ("Endergebnis"),
   resultTypeID 1 is halftime ("Halbzeit"). The order in the list is not a rule.
+- In bl2 2010/11 every resultTypeID is 0. There only the name tells which score it is.
+- Three clubs have two team ids. config/team_aliases.csv maps the second one back.
 - lastUpdateDateTime is German local time without a timezone.
 - location can be null, or an object with empty strings.
 - goals can miss the minute, the scorer or even the score.
@@ -13,10 +15,14 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from src.config import LEAGUES, MATCHDAYS
+from src.config import CONFIG_DIR, LEAGUES, MATCHDAYS
 
 BERLIN = ZoneInfo("Europe/Berlin")
 FINAL, HALFTIME = 2, 1
+MAX_ATTENDANCE = 90_000  # the biggest stadium holds 81,365
+RESULT_NAMES = {FINAL: "Endergebnis", HALFTIME: "Halbzeit"}  # also "Halbzeitergebnis"
+
+ALIASES = pd.read_csv(CONFIG_DIR / "team_aliases.csv").set_index("team_id")["main_team_id"].to_dict()
 
 MATCH_COLUMNS = [
     "match_id", "league_shortcut", "season_start_year", "matchday", "kickoff_utc",
@@ -61,11 +67,20 @@ def to_utc(value, local=False):
 def get_score(match, type_id):
     """(home, away) for one result type, or (None, None) when it was not entered."""
     for result in match.get("matchResults") or []:
-        if result.get("resultTypeID") == type_id:
+        found = result.get("resultTypeID")
+        if not found and (result.get("resultName") or "").startswith(RESULT_NAMES[type_id]):
+            found = type_id
+        if found == type_id:
             home, away = result.get("pointsTeam1"), result.get("pointsTeam2")
             if home is not None and away is not None and home >= 0 and away >= 0:
                 return home, away
     return None, None
+
+
+def get_team_id(team):
+    """Team id, with second ids mapped to the main one."""
+    team_id = (team or {}).get("teamId")
+    return ALIASES.get(team_id, team_id)
 
 
 def get_matchday(match):
@@ -86,8 +101,8 @@ def flatten_match(match, league, season):
         "season_start_year": season,
         "matchday": get_matchday(match),
         "kickoff_utc": to_utc(match.get("matchDateTimeUTC")) or to_utc(match.get("matchDateTime"), local=True),
-        "home_team_id": (match.get("team1") or {}).get("teamId"),
-        "away_team_id": (match.get("team2") or {}).get("teamId"),
+        "home_team_id": get_team_id(match.get("team1")),
+        "away_team_id": get_team_id(match.get("team2")),
         "home_goals_ht": home_ht,
         "away_goals_ht": away_ht,
         "home_goals_ft": home_ft,
@@ -178,7 +193,7 @@ def flatten_seasons(seasons):
                 team = match.get(side) or {}
                 if team.get("teamId"):
                     icon = clean_text(team.get("teamIconUrl"))
-                    teams.append((team["teamId"], clean_text(team.get("teamName"), 100) or f"Team {team['teamId']}",
+                    teams.append((get_team_id(team), clean_text(team.get("teamName"), 100) or f"Team {team['teamId']}",
                                   clean_text(team.get("shortName"), 50),
                                   icon if icon and len(icon) <= 300 else None, season))  # half a URL is no use
             place = match.get("location") or {}
@@ -211,6 +226,10 @@ def flatten_seasons(seasons):
         matches[column] = pd.to_datetime(matches[column], utc=True)
     matches, repairs = repair_kickoffs(matches)
     rejects += repairs
+    too_many = (matches["attendance"] > MAX_ATTENDANCE).fillna(False).astype(bool)
+    rejects += [("repair", m.match_id, m.league_shortcut, m.season_start_year, f"attendance of {m.attendance} is impossible, removed")
+                for m in matches[too_many].itertuples()]
+    matches.loc[too_many, "attendance"] = pd.NA
 
     return {
         "dim_league": _latest(pd.DataFrame(leagues, columns=["league_shortcut", "league_name", "tier", "season"]), "league_shortcut"),
@@ -225,6 +244,6 @@ def flatten_seasons(seasons):
 def flatten_table(raw, league, season):
     """Official points per team from getbltable."""
     return pd.DataFrame(
-        [(league, season, row["teamInfoId"], row["points"]) for row in raw],
+        [(league, season, ALIASES.get(row["teamInfoId"], row["teamInfoId"]), row["points"]) for row in raw],
         columns=["league_shortcut", "season_start_year", "team_id", "official_points"],
     )
