@@ -15,6 +15,20 @@ def test_final_score_is_found_by_type_not_by_position():
     assert get_score(match, 1) == (0, 2)
 
 
+def test_score_is_found_by_name_when_the_type_is_zero():
+    """All results of bl2 2010/11 look like this."""
+    match = api_match(final=(3, 2), halftime=(1, 1))
+    for result in match["matchResults"]:
+        result["resultTypeID"] = 0
+    assert get_score(match, 2) == (3, 2)
+    assert get_score(match, 1) == (1, 1)
+
+
+def test_second_team_id_becomes_the_main_one():
+    row = flatten_match(api_match(home=123, away=40), "bl1", 2011)
+    assert row["home_team_id"] == 175
+
+
 def test_missing_values_keep_the_match():
     row = flatten_match(api_match(halftime=None, location=None, numberOfViewers=None), "bl1", 2024)
     assert row["home_goals_ft"] == 2
@@ -56,6 +70,12 @@ def test_wrong_year_is_repaired_and_reported():
     tables = flatten_seasons({("bl1", 2024): raw})
     assert tables["fact_match"]["kickoff_utc"].dt.year.tolist() == [2024, 2024, 2024]
     assert tables["etl_reject"][["record_type", "record_id"]].values.tolist() == [["repair", 3]]
+
+
+def test_impossible_attendance_is_removed_and_reported():
+    tables = flatten_seasons({("bl1", 2024): [api_match(1, numberOfViewers=450000)]})
+    assert tables["fact_match"]["attendance"].isna().all()
+    assert "450000" in tables["etl_reject"]["reason"].iloc[0]
 
 
 def test_dimensions_use_the_latest_name():
