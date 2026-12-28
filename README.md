@@ -19,15 +19,13 @@ On the test seasons, lower is better:
 <!-- results:start -->
 | | Elo model | Historical averages |
 |---|---|---|
-| Brier score, both leagues | **0.617** | 0.651 |
+| Brier score, both leagues | **0.618** | 0.651 |
 | Bundesliga | **0.598** | 0.650 |
-| 2. Bundesliga | **0.636** | 0.652 |
+| 2. Bundesliga | **0.637** | 0.651 |
 
-- 9,180 matches, 30 of 30 league-seasons complete.
-- In the Bundesliga the home win rate fell from 45.1 % with fans to 40.1 % without (-5.0 points, small enough to be chance). In the 2. Bundesliga the home win rate rose from 42.6 % with fans to 44.7 % without (+2.1 points, small enough to be chance).
+- 9,792 matches, 32 of 32 league-seasons complete.
+- In the Bundesliga the home win rate fell from 45.2 % with fans to 39.2 % without (-6.0 points, only just more than chance explains). In the 2. Bundesliga the home win rate rose from 43.3 % with fans to 44.1 % without (+0.8 points, small enough to be chance).
 - FC Bayern München had the longest unbeaten run: 53 matches.
-
-_Preview data. The results come from openfootball on GitHub, which mirrors OpenLigaDB from 2020/21 on. Missing here: 2. Bundesliga 2010/11 and 2011/12, goal scorers before 2020/21, attendance, stadiums and the official tables. Run the pipeline once to replace it with the full OpenLigaDB data._
 <!-- results:end -->
 
 The full write-up, including where the model fails, is in [docs/report.md](docs/report.md).
@@ -36,7 +34,7 @@ The full write-up, including where the model fails, is in [docs/report.md](docs/
 
 ## Getting the data
 
-The repository comes with a small database file, so the app opens right away. To load the full data from OpenLigaDB, use one of these two ways. No API key is needed.
+The loaded database is already in `data/bundesliga.db`, so the app opens right away. To load the data again from OpenLigaDB, use one of these two ways. No API key is needed.
 
 ### On GitHub, nothing to install
 
@@ -115,4 +113,4 @@ Every step is logged in `etl_run_log`, every quality rule in `dq_results`. A fai
 
 ## Data source
 
-Match data: [OpenLigaDB](https://www.openligadb.de/), entered by volunteers and published under the ODbL. The database file in the first commit uses results from [openfootball](https://github.com/openfootball/deutschland) (public domain) until the data is fetched.
+Match data: [OpenLigaDB](https://www.openligadb.de/), entered by volunteers and published under the ODbL.
