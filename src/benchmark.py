@@ -58,4 +58,5 @@ def _write_document(result):
     ]
     for r in result.itertuples():
         lines += [f"## {r.setup}", "", "```text", r.plan_text, "```", ""]
+    DOCS_DIR.mkdir(exist_ok=True)
     (DOCS_DIR / "explain_analyze.md").write_text("\n".join(lines), encoding="utf-8")
